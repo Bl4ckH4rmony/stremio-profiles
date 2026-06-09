@@ -176,20 +176,10 @@ function handleLegacyCatalog(profileId, type, id, search) {
 
 // ── Configure page ────────────────────────────────────────────────────────────
 
-router.get('/configure', (req, res) => {
+function sendConfigurePage(req, res) {
   const host = `${req.protocol}://${req.get('host')}`;
-  const profiles = db.prepare('SELECT id, name, avatar, avatar_type FROM profiles ORDER BY created_at ASC').all();
 
-  const profileCards = profiles.map(p => {
-    const avatar = p.avatar_type === 'image'
-      ? `<img src="${p.avatar}" alt="">`
-      : `<span>${p.avatar}</span>`;
-    return `<button type="button" class="profile-card" data-id="${p.id}" onclick="selectProfile('${p.id}', this)">
-      <div class="avatar">${avatar}</div>
-      <div class="name">${escapeHtml(p.name)}</div>
-    </button>`;
-  }).join('');
-
+  res.set('Cache-Control', 'no-store');
   res.type('html').send(`<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -212,6 +202,7 @@ router.get('/configure', (req, res) => {
     background: #1a1a24; border: 2px solid #2e2e3e; border-radius: 14px;
     padding: 16px; width: 110px; cursor: pointer; transition: all 0.2s;
     display: flex; flex-direction: column; align-items: center; gap: 8px;
+    color: inherit; font: inherit;
   }
   .profile-card:hover, .profile-card.selected { border-color: #7c5cfc; background: rgba(124,92,252,0.1); }
   .avatar {
@@ -229,21 +220,70 @@ router.get('/configure', (req, res) => {
   .install-btn.ready { opacity: 1; pointer-events: all; }
   .install-btn:hover { opacity: 0.85; }
   .hint { color: #7a7a9a; font-size: 0.78rem; margin-top: 16px; text-align: center; max-width: 360px; }
-  .empty { color: #7a7a9a; text-align: center; padding: 40px 20px; }
+  .empty { color: #7a7a9a; text-align: center; padding: 40px 20px; line-height: 1.6; }
+  .empty a { color: #7c5cfc; }
+  .loading { color: #7a7a9a; padding: 40px 20px; }
 </style>
 </head>
 <body>
   <h1>Stremio <span>Profiles</span></h1>
   <p>Choose who is watching, then install the addon in Stremio. You can switch profiles anytime from the Profiles catalog.</p>
-  ${profiles.length === 0
-    ? '<div class="empty">No profiles yet. Create one in the web admin first.</div>'
-    : `<div class="profiles">${profileCards}</div>
-       <a id="installBtn" class="install-btn" href="#">Install in Stremio</a>
-       <div class="hint">Opens Stremio to install the addon. Switch profiles later from the Profiles row in Discover.</div>`
-  }
+  <div id="content"><div class="loading">Loading profiles…</div></div>
+  <a id="installBtn" class="install-btn" href="#" style="display:none">Install in Stremio</a>
+  <div id="hint" class="hint" style="display:none">Opens Stremio to install the addon. Switch profiles later from the Profiles row in Discover.</div>
 <script>
+  const HOST = ${JSON.stringify(host)};
   let selectedId = null;
   let sessionToken = null;
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function renderProfiles(profiles) {
+    const content = document.getElementById('content');
+    const installBtn = document.getElementById('installBtn');
+    const hint = document.getElementById('hint');
+
+    if (!profiles.length) {
+      content.innerHTML = '<div class="empty">No profiles yet.<br><a href="/">Go to the web admin</a> to create one, then return here.</div>';
+      installBtn.style.display = 'none';
+      hint.style.display = 'none';
+      return;
+    }
+
+    content.innerHTML = '<div class="profiles">' + profiles.map(p => {
+      const avatar = p.avatar_type === 'image'
+        ? '<img src="' + escapeHtml(p.avatar) + '" alt="">'
+        : '<span>' + p.avatar + '</span>';
+      return '<button type="button" class="profile-card" data-id="' + escapeHtml(p.id) + '">' +
+        '<div class="avatar">' + avatar + '</div>' +
+        '<div class="name">' + escapeHtml(p.name) + '</div>' +
+        '</button>';
+    }).join('') + '</div>';
+
+    content.querySelectorAll('.profile-card').forEach(card => {
+      card.addEventListener('click', () => selectProfile(card.dataset.id, card));
+    });
+
+    installBtn.style.display = 'inline-block';
+    hint.style.display = 'block';
+  }
+
+  async function loadProfiles() {
+    try {
+      const res = await fetch('/api/profiles', { cache: 'no-store' });
+      if (!res.ok) throw new Error('Failed to load profiles');
+      renderProfiles(await res.json());
+    } catch (err) {
+      document.getElementById('content').innerHTML =
+        '<div class="empty">Could not load profiles. <a href="/">Open the web admin</a> and try again.</div>';
+    }
+  }
 
   function selectProfile(id, el) {
     selectedId = id;
@@ -258,16 +298,29 @@ router.get('/configure', (req, res) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ profile_id: selectedId })
     });
+    if (!res.ok) return;
     const data = await res.json();
     sessionToken = data.token;
-    const manifestUrl = '${host}/addon/' + sessionToken + '/manifest.json';
+    const manifestUrl = HOST + '/addon/' + sessionToken + '/manifest.json';
     const btn = document.getElementById('installBtn');
     btn.href = 'stremio://' + manifestUrl.replace(/^https?:\\/\\//, '');
     btn.classList.add('ready');
   }
+
+  loadProfiles();
 </script>
 </body>
 </html>`);
+}
+
+router.get('/configure', sendConfigurePage);
+
+// Stremio may open /addon/{token}/configure when addon URL includes a session token
+router.get('/:token/configure', (req, res) => {
+  if (getSession(req.params.token) || getProfile(req.params.token)) {
+    return sendConfigurePage(req, res);
+  }
+  res.status(404).send('Not found');
 });
 
 router.post('/configure/session', (req, res) => {
@@ -282,6 +335,20 @@ router.post('/configure/session', (req, res) => {
 });
 
 // ── Manifest ──────────────────────────────────────────────────────────────────
+
+// Entry manifest for Stremio configure flow (before a session token exists)
+router.get('/manifest.json', (req, res) => {
+  res.json({
+    id: 'org.stremio.profiles',
+    version: '1.0.0',
+    name: 'Stremio Profiles',
+    description: 'Multi-profile manager — configure to pick who is watching.',
+    resources: ['catalog', 'meta'],
+    types: ['channel', 'movie', 'series'],
+    catalogs: [{ type: 'channel', id: 'profiles', name: 'Profiles' }],
+    behaviorHints: { configurable: true, configurationRequired: true }
+  });
+});
 
 router.get('/:token/manifest.json', (req, res) => {
   const { token } = req.params;
