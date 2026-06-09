@@ -97,7 +97,7 @@ function getSessionManifest(session, host) {
         extra: [{ name: 'search', isRequired: false }]
       }
     ],
-    behaviorHints: { configurable: true, configurationRequired: true }
+    behaviorHints: { configurable: false, configurationRequired: false }
   };
 }
 
@@ -235,14 +235,14 @@ function sendConfigurePage(req, res) {
 </head>
 <body>
   <h1>Stremio <span>Profiles</span></h1>
-  <p>Choose who is watching, then install the addon in Stremio. You can switch profiles anytime from the Profiles catalog.</p>
-  <div id="content"><div class="loading">Loading profiles…</div></div>
-  <div id="installPanel" class="install-panel">
+  <p>Copy the manifest URL below and paste it in Stremio to install. Pick a default profile (optional) — you can switch anytime in the Profiles catalog.</p>
+  <div id="installPanel" class="install-panel visible">
     <div style="font-size:0.82rem;color:#7a7a9a;margin-bottom:8px;align-self:flex-start">Manifest URL (paste in Stremio):</div>
-    <div class="manifest-box" id="manifestUrl">Select a profile above</div>
-    <button type="button" class="copy-btn" id="copyBtn" onclick="copyManifest()">Copy Manifest URL</button>
-    <div class="hint">In Stremio: Addons → click <strong>+</strong> → paste the manifest URL → Install.<br>Switch profiles later from the Profiles row in Discover.</div>
+    <div class="manifest-box" id="manifestUrl">Generating…</div>
+    <button type="button" class="copy-btn ready" id="copyBtn" onclick="copyManifest()">Copy Manifest URL</button>
+    <div class="hint">In Stremio: Addons → click <strong>+</strong> → paste the URL → click <strong>Install</strong>.<br>Switch profiles later from the Profiles row in Discover.</div>
   </div>
+  <div id="content" style="margin-top:24px"><div class="loading">Loading profiles…</div></div>
 <script>
   let selectedId = null;
   let sessionToken = null;
@@ -262,11 +262,12 @@ function sendConfigurePage(req, res) {
 
     if (!profiles.length) {
       content.innerHTML = '<div class="empty">No profiles yet.<br><a href="/">Go to the web admin</a> to create one, then return here.</div>';
-      installPanel.classList.remove('visible');
+      document.getElementById('manifestUrl').textContent = 'Create a profile first';
+      document.getElementById('copyBtn').classList.remove('ready');
       return;
     }
 
-    content.innerHTML = '<div class="profiles">' + profiles.map(p => {
+    content.innerHTML = '<div style="font-size:0.82rem;color:#7a7a9a;margin-bottom:12px;text-align:center">Default profile (optional):</div><div class="profiles">' + profiles.map(p => {
       const avatar = p.avatar_type === 'image'
         ? '<img src="' + escapeHtml(p.avatar) + '" alt="">'
         : '<span>' + p.avatar + '</span>';
@@ -280,7 +281,8 @@ function sendConfigurePage(req, res) {
       card.addEventListener('click', () => selectProfile(card.dataset.id, card));
     });
 
-    installPanel.classList.add('visible');
+    const first = content.querySelector('.profile-card');
+    if (first) selectProfile(first.dataset.id, first);
   }
 
   async function loadProfiles() {
@@ -310,7 +312,7 @@ function sendConfigurePage(req, res) {
     if (!res.ok) return;
     const data = await res.json();
     sessionToken = data.token;
-    manifestUrl = window.location.origin + '/addon/' + sessionToken + '/manifest.json';
+    manifestUrl = data.manifest_url || (window.location.origin + '/addon/' + sessionToken + '/manifest.json');
     document.getElementById('manifestUrl').textContent = manifestUrl;
     document.getElementById('copyBtn').classList.add('ready');
   }
@@ -359,23 +361,15 @@ router.post('/configure/session', (req, res) => {
     if (!profile) return res.status(400).json({ error: 'Profile not found' });
   }
   db.prepare('INSERT INTO sessions (token, active_profile_id) VALUES (?, ?)').run(token, profileId);
-  res.json({ token });
+  const host = getBaseUrl(req);
+  res.json({ token, manifest_url: `${host}/addon/${token}/manifest.json` });
 });
 
 // ── Manifest ──────────────────────────────────────────────────────────────────
 
-// Entry manifest for Stremio configure flow (before a session token exists)
+// Bare /addon/manifest.json is not a valid install URL — redirect to configure page
 router.get('/manifest.json', (req, res) => {
-  res.json({
-    id: 'org.stremio.profiles',
-    version: '1.0.0',
-    name: 'Stremio Profiles',
-    description: 'Multi-profile manager — configure to pick who is watching.',
-    resources: ['catalog', 'meta'],
-    types: ['channel', 'movie', 'series'],
-    catalogs: [{ type: 'channel', id: 'profiles', name: 'Profiles' }],
-    behaviorHints: { configurable: true, configurationRequired: true }
-  });
+  res.redirect(302, '/addon/configure');
 });
 
 router.get('/:token/manifest.json', (req, res) => {

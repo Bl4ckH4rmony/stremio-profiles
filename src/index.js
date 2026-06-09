@@ -165,10 +165,19 @@ app.get('/api/profiles/:id/poster', (req, res) => {
   res.type('image/svg+xml').send(svg);
 });
 
-// ── Addon install URL helper ──────────────────────────────────────────────────
-app.get('/api/install-url', (req, res) => {
+// ── Addon install manifest (one-click copy from admin) ───────────────────────
+app.post('/api/install-manifest', (req, res) => {
+  const profiles = db.prepare('SELECT id FROM profiles ORDER BY created_at ASC').all();
+  if (!profiles.length) return res.status(400).json({ error: 'No profiles yet' });
+
+  const token = uuidv4().replace(/-/g, '');
+  const profileId = req.body.profile_id || profiles[0].id;
+  const profile = db.prepare('SELECT id FROM profiles WHERE id = ?').get(profileId);
+  if (!profile) return res.status(400).json({ error: 'Profile not found' });
+
+  db.prepare('INSERT INTO sessions (token, active_profile_id) VALUES (?, ?)').run(token, profileId);
   const host = getBaseUrl(req);
-  res.json({ url: `${host}/addon/configure` });
+  res.json({ url: `${host}/addon/${token}/manifest.json` });
 });
 
 // ── Health ────────────────────────────────────────────────────────────────────

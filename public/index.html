@@ -45,7 +45,8 @@
     margin-top: 14px;
     background: linear-gradient(135deg, #7c5cfc, #5c3dd8);
     color: #fff;
-    text-decoration: none;
+    border: none;
+    cursor: pointer;
     padding: 10px 22px;
     border-radius: 10px;
     font-size: 0.88rem;
@@ -54,6 +55,7 @@
   }
 
   .header-install:hover { opacity: 0.85; }
+  .header-install:disabled { opacity: 0.4; cursor: not-allowed; }
 
   main { max-width: 600px; margin: 0 auto; padding: 20px 16px 0; }
 
@@ -403,7 +405,7 @@
 <header>
   <h1>Stremio <span>Profiles</span></h1>
   <p>Create and manage your viewing profiles</p>
-  <a class="header-install" href="/addon/configure">▶ Install in Stremio</a>
+  <button class="header-install" onclick="openInstallModal()">Copy Manifest for Stremio</button>
 </header>
 
 <main>
@@ -464,6 +466,25 @@
 
     <button class="btn btn-primary" onclick="saveProfile()">Save Profile</button>
     <button class="btn btn-danger" id="deleteBtn" style="display:none" onclick="confirmDelete()">Delete Profile</button>
+  </div>
+</div>
+
+<!-- Install Modal -->
+<div class="modal-overlay" id="installModal">
+  <div class="modal">
+    <div class="modal-title">
+      <span>Install in Stremio</span>
+      <button class="modal-close" onclick="closeModal('installModal')">✕</button>
+    </div>
+    <p style="color:var(--muted);font-size:0.85rem;margin-bottom:16px;line-height:1.5">
+      Copy the manifest URL below, then in Stremio go to <strong>Addons → +</strong> and paste it. Click <strong>Install</strong> — not Configure.
+    </p>
+    <div style="font-size:0.82rem;color:var(--muted)">Manifest URL:</div>
+    <div class="install-url-box" id="installUrl">Generating…</div>
+    <button class="copy-btn" onclick="copyInstallUrl()">📋 Copy Manifest URL</button>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:12px;text-align:center">
+      Switch profiles later from the Profiles catalog in Discover.
+    </div>
   </div>
 </div>
 
@@ -619,6 +640,34 @@ function _openEdit(p) {
   }
 
   openModal('editModal');
+}
+
+async function openInstallModal() {
+  if (!profiles.length) {
+    showToast('Create a profile first');
+    return;
+  }
+  document.getElementById('installUrl').textContent = 'Generating…';
+  openModal('installModal');
+
+  const res = await fetch('/api/install-manifest', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({})
+  });
+  if (!res.ok) {
+    showToast('Could not generate manifest');
+    closeModal('installModal');
+    return;
+  }
+  const { url } = await res.json();
+  document.getElementById('installUrl').textContent = url;
+}
+
+function copyInstallUrl() {
+  const url = document.getElementById('installUrl').textContent;
+  if (!url || url === 'Generating…') return;
+  navigator.clipboard.writeText(url).then(() => showToast('Manifest copied! Paste in Stremio → Addons → +'));
 }
 
 // ── PIN ───────────────────────────────────────────────────────────────────────
