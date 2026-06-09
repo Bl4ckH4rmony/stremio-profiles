@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stremio Profiles</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f13;
+    --surface: #1a1a24;
+    --surface2: #22222f;
+    --border: #2e2e3e;
+    --accent: #7c5cfc;
+    --accent2: #5c3dd8;
+    --text: #e8e8f0;
+    --muted: #7a7a9a;
+    --danger: #e05555;
+    --success: #4caf7d;
+    --radius: 14px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height: 100vh;
+    padding: 0 0 80px;
+  }
+
+  header {
+    background: linear-gradient(135deg, #1a0a3e 0%, #0f0f13 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 24px 20px 20px;
+    text-align: center;
+  }
+
+  header h1 { font-size: 1.6rem; font-weight: 700; }
+  header h1 span { color: var(--accent); }
+  header p { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+
+  main { max-width: 600px; margin: 0 auto; padding: 20px 16px 0; }
+
+  .section-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin: 24px 0 12px;
+  }
+
+  /* Profile Cards */
+  .profiles-grid { display: flex; flex-direction: column; gap: 10px; }
+
+  .profile-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    transition: border-color 0.2s;
+  }
+
+  .profile-card:hover { border-color: var(--accent); }
+
+  .avatar {
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.6rem;
+    background: var(--surface2);
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+  .profile-info { flex: 1; min-width: 0; }
+  .profile-name { font-weight: 600; font-size: 1rem; }
+  .profile-meta { color: var(--muted); font-size: 0.78rem; margin-top: 2px; }
+
+  .profile-actions { display: flex; gap: 8px; }
+
+  .btn-icon {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    color: var(--text);
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .btn-icon:hover { background: var(--accent); border-color: var(--accent); }
+  .btn-icon.danger:hover { background: var(--danger); border-color: var(--danger); }
+
+  /* Add Profile Button */
+  .add-card {
+    background: transparent;
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: all 0.2s;
+    width: 100%;
+  }
+
+  .add-card:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.75);
+    display: flex; align-items: flex-end; justify-content: center;
+    z-index: 100;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s;
+  }
+
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius) var(--radius) 0 0;
+    padding: 24px 20px 40px;
+    width: 100%;
+    max-width: 600px;
+    max-height: 92vh;
+    overflow-y: auto;
+    transform: translateY(100%);
+    transition: transform 0.3s ease;
+  }
+
+  .modal-overlay.open .modal { transform: translateY(0); }
+
+  .modal-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .modal-close {
+    background: var(--surface2);
+    border: none;
+    color: var(--muted);
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 1rem;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  /* Form */
+  label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; margin-top: 16px; font-weight: 500; }
+
+  input[type="text"], input[type="password"], input[type="number"] {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 14px;
+    color: var(--text);
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input:focus { border-color: var(--accent); }
+
+  /* Avatar Picker */
+  .avatar-section { margin-top: 16px; }
+
+  .avatar-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .avatar-tab {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 14px;
+    cursor: pointer;
+    font-size: 0.82rem;
+    color: var(--muted);
+    transition: all 0.15s;
+  }
+
+  .avatar-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .emoji-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 8px;
+  }
+
+  .emoji-option {
+    aspect-ratio: 1;
+    background: var(--surface2);
+    border: 2px solid transparent;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.5rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .emoji-option:hover { border-color: var(--accent); background: var(--surface); }
+  .emoji-option.selected { border-color: var(--accent); background: rgba(124,92,252,0.15); }
+
+  .upload-area {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 30px 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+
+  .upload-area:hover { border-color: var(--accent); color: var(--accent); }
+  .upload-area.has-image { border-style: solid; border-color: var(--accent); }
+
+  .upload-preview {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    object-fit: cover;
+    margin: 0 auto 10px;
+    display: block;
+  }
+
+  /* PIN section */
+  .pin-toggle {
+    display: flex; align-items: center; gap: 10px;
+    margin-top: 16px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .toggle-switch {
+    width: 40px; height: 22px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    position: relative;
+    transition: background 0.2s;
+    flex-shrink: 0;
+  }
+
+  .toggle-switch::after {
+    content: '';
+    position: absolute;
+    width: 16px; height: 16px;
+    background: var(--muted);
+    border-radius: 50%;
+    top: 2px; left: 2px;
+    transition: all 0.2s;
+  }
+
+  .toggle-switch.on { background: var(--accent); border-color: var(--accent); }
+  .toggle-switch.on::after { left: 20px; background: #fff; }
+
+  .pin-toggle-label { font-size: 0.9rem; color: var(--text); }
+  .pin-toggle-sub { font-size: 0.75rem; color: var(--muted); }
+
+  /* Buttons */
+  .btn {
+    width: 100%;
+    padding: 14px;
+    border-radius: 12px;
+    border: none;
+    font-size: 0.95rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 20px;
+    transition: all 0.2s;
+  }
+
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent2); }
+  .btn-danger { background: var(--danger); color: #fff; margin-top: 10px; }
+
+  /* Install modal */
+  .install-url-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    word-break: break-all;
+    margin: 12px 0;
+    font-family: monospace;
+  }
+
+  .stremio-btn {
+    display: block;
+    background: linear-gradient(135deg, #7c5cfc, #5c3dd8);
+    color: #fff;
+    text-align: center;
+    padding: 14px;
+    border-radius: 12px;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.95rem;
+    margin-top: 12px;
+    transition: opacity 0.2s;
+  }
+
+  .stremio-btn:hover { opacity: 0.85; }
+
+  .copy-btn {
+    display: block;
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 11px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    margin-top: 8px;
+    transition: all 0.2s;
+  }
+
+  .copy-btn:hover { background: var(--accent); border-color: var(--accent); }
+
+  /* PIN verify */
+  .pin-verify {
+    text-align: center;
+    padding: 20px 0;
+  }
+
+  .pin-verify .avatar-big { font-size: 4rem; margin-bottom: 8px; }
+  .pin-verify h3 { margin-bottom: 4px; }
+  .pin-verify p { color: var(--muted); font-size: 0.85rem; margin-bottom: 16px; }
+
+  .pin-error { color: var(--danger); font-size: 0.82rem; margin-top: 8px; text-align: center; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 10px 20px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    opacity: 0;
+    transition: opacity 0.3s;
+    z-index: 200;
+    white-space: nowrap;
+  }
+
+  .toast.show { opacity: 1; }
+
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--muted);
+  }
+
+  .empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+  .empty-state p { font-size: 0.9rem; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Stremio <span>Profiles</span></h1>
+  <p>Create and manage your viewing profiles</p>
+</header>
+
+<main>
+  <div class="section-title">Your Profiles</div>
+  <div class="profiles-grid" id="profilesGrid"></div>
+  <button class="add-card" style="margin-top:10px" onclick="openCreateModal()">
+    ＋ Add Profile
+  </button>
+</main>
+
+<!-- Create/Edit Modal -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <div class="modal-title">
+      <span id="modalTitle">New Profile</span>
+      <button class="modal-close" onclick="closeModal('editModal')">✕</button>
+    </div>
+
+    <div class="avatar-section">
+      <div style="font-size:0.8rem;color:var(--muted);margin-bottom:8px;font-weight:500">AVATAR</div>
+      <div class="avatar-tabs">
+        <button class="avatar-tab active" onclick="switchAvatarTab('emoji', this)">Emoji</button>
+        <button class="avatar-tab" onclick="switchAvatarTab('upload', this)">Upload</button>
+      </div>
+
+      <div id="emojiTab">
+        <div class="emoji-grid" id="emojiGrid"></div>
+      </div>
+
+      <div id="uploadTab" style="display:none">
+        <div class="upload-area" id="uploadArea" onclick="document.getElementById('avatarInput').click()">
+          <div id="uploadPrompt">
+            <div style="font-size:2rem;margin-bottom:8px">📁</div>
+            <div>Tap to upload image</div>
+            <div style="font-size:0.75rem;margin-top:4px">JPG, PNG — max 2MB</div>
+          </div>
+          <img id="uploadPreview" class="upload-preview" style="display:none">
+        </div>
+        <input type="file" id="avatarInput" accept="image/*" style="display:none" onchange="handleAvatarUpload(event)">
+      </div>
+    </div>
+
+    <label>NAME</label>
+    <input type="text" id="profileName" placeholder="e.g. Prince, Kids, Guest..." maxlength="24">
+
+    <div class="pin-toggle" onclick="togglePin()">
+      <div class="toggle-switch" id="pinToggle"></div>
+      <div>
+        <div class="pin-toggle-label">Protect with PIN</div>
+        <div class="pin-toggle-sub">Others will need a PIN to access this profile</div>
+      </div>
+    </div>
+
+    <div id="pinField" style="display:none">
+      <label>PIN (4 digits)</label>
+      <input type="password" id="profilePin" placeholder="••••" maxlength="4" inputmode="numeric">
+    </div>
+
+    <button class="btn btn-primary" onclick="saveProfile()">Save Profile</button>
+    <button class="btn btn-danger" id="deleteBtn" style="display:none" onclick="confirmDelete()">Delete Profile</button>
+  </div>
+</div>
+
+<!-- Install Modal -->
+<div class="modal-overlay" id="installModal">
+  <div class="modal">
+    <div class="modal-title">
+      <span>Install in Stremio</span>
+      <button class="modal-close" onclick="closeModal('installModal')">✕</button>
+    </div>
+    <div style="text-align:center;padding:10px 0 16px">
+      <div id="installAvatar" style="font-size:3.5rem;margin-bottom:8px"></div>
+      <div id="installName" style="font-weight:700;font-size:1.1rem"></div>
+    </div>
+    <div style="font-size:0.82rem;color:var(--muted)">Addon manifest URL:</div>
+    <div class="install-url-box" id="installUrl"></div>
+    <button class="copy-btn" onclick="copyInstallUrl()">📋 Copy URL</button>
+    <a id="stremioInstallBtn" class="stremio-btn" href="#">▶ Open in Stremio</a>
+    <div style="font-size:0.75rem;color:var(--muted);margin-top:12px;text-align:center">
+      Or go to Stremio → Addons → paste the URL above
+    </div>
+  </div>
+</div>
+
+<!-- PIN Verify Modal -->
+<div class="modal-overlay" id="pinModal">
+  <div class="modal">
+    <div class="pin-verify">
+      <div class="avatar-big" id="pinAvatar"></div>
+      <h3 id="pinProfileName"></h3>
+      <p>Enter PIN to continue</p>
+      <input type="password" id="pinInput" placeholder="••••" maxlength="4" inputmode="numeric"
+        style="text-align:center;font-size:1.5rem;letter-spacing:0.3em"
+        onkeydown="if(event.key==='Enter') verifyPin()">
+      <div class="pin-error" id="pinError"></div>
+    </div>
+    <button class="btn btn-primary" onclick="verifyPin()">Unlock</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const EMOJIS = [
+  '😎','🦁','🐉','🌙','⚡','🔥','🎮','🎬','🏆','🎵',
+  '🚀','🌊','🦊','🐺','🦅','🌟','💎','🎯','🃏','🎭',
+  '👑','🤖','👾','🧠','💀','🌈','🌺','🦋','🐱','🐸',
+  '🍕','🏀','⚽','🎸','🎲','🧊','🌍','🦄','🐼','🎪'
+];
+
+let profiles = [];
+let editingId = null;
+let selectedEmoji = EMOJIS[0];
+let uploadedAvatarUrl = null;
+let avatarMode = 'emoji';
+let pinEnabled = false;
+let pinVerifyCallback = null;
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+async function init() {
+  buildEmojiGrid();
+  await loadProfiles();
+}
+
+function buildEmojiGrid() {
+  const grid = document.getElementById('emojiGrid');
+  grid.innerHTML = EMOJIS.map((e, i) =>
+    `<div class="emoji-option ${i===0?'selected':''}" onclick="selectEmoji('${e}', this)">${e}</div>`
+  ).join('');
+}
+
+async function loadProfiles() {
+  const res = await fetch('/api/profiles');
+  profiles = await res.json();
+  renderProfiles();
+}
+
+function renderProfiles() {
+  const grid = document.getElementById('profilesGrid');
+  if (profiles.length === 0) {
+    grid.innerHTML = `<div class="empty-state">
+      <div class="icon">👤</div>
+      <p>No profiles yet.<br>Create your first one below.</p>
+    </div>`;
+    return;
+  }
+
+  grid.innerHTML = profiles.map(p => {
+    const avatarHtml = p.avatar_type === 'image'
+      ? `<img src="${p.avatar}" alt="${p.name}">`
+      : p.avatar;
+    return `
+      <div class="profile-card">
+        <div class="avatar">${avatarHtml}</div>
+        <div class="profile-info">
+          <div class="profile-name">${p.name}</div>
+          <div class="profile-meta">${p.has_pin ? '🔒 PIN protected' : '🔓 No PIN'}</div>
+        </div>
+        <div class="profile-actions">
+          <button class="btn-icon" onclick="openInstall('${p.id}')">Install</button>
+          <button class="btn-icon" onclick="openEdit('${p.id}')">✏️</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ── Modals ────────────────────────────────────────────────────────────────────
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function openCreateModal() {
+  editingId = null;
+  selectedEmoji = EMOJIS[0];
+  uploadedAvatarUrl = null;
+  avatarMode = 'emoji';
+  pinEnabled = false;
+
+  document.getElementById('modalTitle').textContent = 'New Profile';
+  document.getElementById('profileName').value = '';
+  document.getElementById('profilePin').value = '';
+  document.getElementById('pinField').style.display = 'none';
+  document.getElementById('pinToggle').className = 'toggle-switch';
+  document.getElementById('deleteBtn').style.display = 'none';
+  document.getElementById('uploadPreview').style.display = 'none';
+  document.getElementById('uploadPrompt').style.display = 'block';
+  document.getElementById('uploadArea').className = 'upload-area';
+
+  // Reset emoji selection
+  document.querySelectorAll('.emoji-option').forEach((el, i) => {
+    el.classList.toggle('selected', i === 0);
+  });
+
+  switchAvatarTab('emoji', document.querySelector('.avatar-tab'));
+  openModal('editModal');
+}
+
+function openEdit(id) {
+  const p = profiles.find(x => x.id === id);
+  if (!p) return;
+
+  if (p.has_pin) {
+    openPinVerify(p, () => _openEdit(p));
+  } else {
+    _openEdit(p);
+  }
+}
+
+function _openEdit(p) {
+  editingId = p.id;
+  selectedEmoji = p.avatar_type === 'emoji' ? p.avatar : EMOJIS[0];
+  uploadedAvatarUrl = p.avatar_type === 'image' ? p.avatar : null;
+  avatarMode = p.avatar_type === 'image' ? 'upload' : 'emoji';
+
+  document.getElementById('modalTitle').textContent = 'Edit Profile';
+  document.getElementById('profileName').value = p.name;
+  document.getElementById('deleteBtn').style.display = 'block';
+  document.getElementById('profilePin').value = '';
+
+  pinEnabled = p.has_pin;
+  document.getElementById('pinToggle').className = 'toggle-switch' + (pinEnabled ? ' on' : '');
+  document.getElementById('pinField').style.display = pinEnabled ? 'block' : 'none';
+
+  if (avatarMode === 'upload') {
+    switchAvatarTab('upload', document.querySelectorAll('.avatar-tab')[1]);
+    document.getElementById('uploadPreview').src = p.avatar;
+    document.getElementById('uploadPreview').style.display = 'block';
+    document.getElementById('uploadPrompt').style.display = 'none';
+    document.getElementById('uploadArea').className = 'upload-area has-image';
+  } else {
+    switchAvatarTab('emoji', document.querySelectorAll('.avatar-tab')[0]);
+    document.querySelectorAll('.emoji-option').forEach(el => {
+      el.classList.toggle('selected', el.textContent === p.avatar);
+    });
+  }
+
+  openModal('editModal');
+}
+
+async function openInstall(id) {
+  const p = profiles.find(x => x.id === id);
+  if (!p) return;
+
+  const res = await fetch(`/api/profiles/${id}/install-url`);
+  const { url } = await res.json();
+
+  const avatarHtml = p.avatar_type === 'image'
+    ? `<img src="${p.avatar}" style="width:56px;height:56px;border-radius:50%;object-fit:cover">`
+    : p.avatar;
+
+  document.getElementById('installAvatar').innerHTML = avatarHtml;
+  document.getElementById('installName').textContent = p.name;
+  document.getElementById('installUrl').textContent = url;
+  document.getElementById('stremioInstallBtn').href = `stremio://${url.replace(/^https?:\/\//, '')}`;
+
+  openModal('installModal');
+}
+
+function copyInstallUrl() {
+  const url = document.getElementById('installUrl').textContent;
+  navigator.clipboard.writeText(url).then(() => showToast('URL copied!'));
+}
+
+// ── PIN ───────────────────────────────────────────────────────────────────────
+function openPinVerify(profile, callback) {
+  pinVerifyCallback = callback;
+  const avatarHtml = profile.avatar_type === 'image'
+    ? `<img src="${profile.avatar}" style="width:64px;height:64px;border-radius:50%;object-fit:cover">`
+    : profile.avatar;
+  document.getElementById('pinAvatar').innerHTML = avatarHtml;
+  document.getElementById('pinProfileName').textContent = profile.name;
+  document.getElementById('pinInput').value = '';
+  document.getElementById('pinError').textContent = '';
+  openModal('pinModal');
+  setTimeout(() => document.getElementById('pinInput').focus(), 300);
+}
+
+async function verifyPin() {
+  const pin = document.getElementById('pinInput').value;
+  const profileName = document.getElementById('pinProfileName').textContent;
+  const profile = profiles.find(p => p.name === profileName);
+  if (!profile) return;
+
+  const res = await fetch(`/api/profiles/${profile.id}/verify-pin`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin })
+  });
+  const { ok } = await res.json();
+
+  if (ok) {
+    closeModal('pinModal');
+    if (pinVerifyCallback) pinVerifyCallback();
+  } else {
+    document.getElementById('pinError').textContent = 'Incorrect PIN. Try again.';
+    document.getElementById('pinInput').value = '';
+    document.getElementById('pinInput').focus();
+  }
+}
+
+function togglePin() {
+  pinEnabled = !pinEnabled;
+  document.getElementById('pinToggle').className = 'toggle-switch' + (pinEnabled ? ' on' : '');
+  document.getElementById('pinField').style.display = pinEnabled ? 'block' : 'none';
+  if (pinEnabled) setTimeout(() => document.getElementById('profilePin').focus(), 50);
+}
+
+// ── Avatar ────────────────────────────────────────────────────────────────────
+function selectEmoji(emoji, el) {
+  selectedEmoji = emoji;
+  document.querySelectorAll('.emoji-option').forEach(e => e.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function switchAvatarTab(mode, btn) {
+  avatarMode = mode;
+  document.querySelectorAll('.avatar-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('emojiTab').style.display = mode === 'emoji' ? 'block' : 'none';
+  document.getElementById('uploadTab').style.display = mode === 'upload' ? 'block' : 'none';
+}
+
+async function handleAvatarUpload(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const formData = new FormData();
+  formData.append('avatar', file);
+
+  const res = await fetch('/api/profiles/upload-avatar', { method: 'POST', body: formData });
+  if (!res.ok) { showToast('Upload failed'); return; }
+
+  const { url } = await res.json();
+  uploadedAvatarUrl = url;
+
+  document.getElementById('uploadPreview').src = url;
+  document.getElementById('uploadPreview').style.display = 'block';
+  document.getElementById('uploadPrompt').style.display = 'none';
+  document.getElementById('uploadArea').className = 'upload-area has-image';
+}
+
+// ── Save / Delete ─────────────────────────────────────────────────────────────
+async function saveProfile() {
+  const name = document.getElementById('profileName').value.trim();
+  if (!name) { showToast('Please enter a name'); return; }
+
+  const avatar = avatarMode === 'upload' ? uploadedAvatarUrl : selectedEmoji;
+  if (!avatar) { showToast('Please select or upload an avatar'); return; }
+
+  const pin = pinEnabled ? document.getElementById('profilePin').value.trim() : null;
+  if (pinEnabled && (!pin || pin.length < 4)) { showToast('PIN must be 4 digits'); return; }
+
+  const body = {
+    name,
+    avatar,
+    avatar_type: avatarMode === 'upload' ? 'image' : 'emoji',
+    pin: pin || undefined
+  };
+
+  let res;
+  if (editingId) {
+    res = await fetch(`/api/profiles/${editingId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+  } else {
+    res = await fetch('/api/profiles', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+  }
+
+  if (!res.ok) { showToast('Something went wrong'); return; }
+
+  closeModal('editModal');
+  await loadProfiles();
+  showToast(editingId ? 'Profile updated!' : 'Profile created!');
+}
+
+function confirmDelete() {
+  if (!editingId) return;
+  const p = profiles.find(x => x.id === editingId);
+  if (!confirm(`Delete profile "${p?.name}"? This cannot be undone.`)) return;
+  deleteProfile();
+}
+
+async function deleteProfile() {
+  const p = profiles.find(x => x.id === editingId);
+  const pin = p?.has_pin ? prompt('Enter PIN to confirm deletion:') : undefined;
+
+  const res = await fetch(`/api/profiles/${editingId}`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin })
+  });
+
+  if (!res.ok) { showToast('Wrong PIN or error'); return; }
+
+  closeModal('editModal');
+  await loadProfiles();
+  showToast('Profile deleted');
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// Close modal on overlay click
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.classList.remove('open');
+  });
+});
+
+init();
+</script>
+</body>
+</html>
