@@ -148,10 +148,24 @@ app.post('/api/profiles/:id/history', (req, res) => {
   res.json({ ok: true });
 });
 
+// ── Profile poster (emoji avatars for Stremio catalog) ──────────────────────
+app.get('/api/profiles/:id/poster', (req, res) => {
+  const profile = db.prepare('SELECT avatar, avatar_type FROM profiles WHERE id = ?').get(req.params.id);
+  if (!profile) return res.status(404).send('Not found');
+  if (profile.avatar_type === 'image') return res.redirect(profile.avatar);
+
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="64" fill="#1a1a24"/>
+  <text x="256" y="280" font-size="220" text-anchor="middle" dominant-baseline="middle">${profile.avatar}</text>
+</svg>`;
+  res.type('image/svg+xml').send(svg);
+});
+
 // ── Addon install URL helper ──────────────────────────────────────────────────
-app.get('/api/profiles/:id/install-url', (req, res) => {
+app.get('/api/install-url', (req, res) => {
   const host = `${req.protocol}://${req.get('host')}`;
-  res.json({ url: `${host}/addon/${req.params.id}/manifest.json` });
+  res.json({ url: `${host}/addon/configure` });
 });
 
 // ── Health ────────────────────────────────────────────────────────────────────

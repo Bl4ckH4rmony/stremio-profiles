@@ -39,6 +39,13 @@ db.exec(`
     watched_at INTEGER DEFAULT (strftime('%s','now')),
     PRIMARY KEY (profile_id, item_id)
   );
+
+  CREATE TABLE IF NOT EXISTS sessions (
+    token TEXT PRIMARY KEY,
+    active_profile_id TEXT,
+    created_at INTEGER DEFAULT (strftime('%s','now')),
+    FOREIGN KEY (active_profile_id) REFERENCES profiles(id)
+  );
 `);
 
 module.exports = db;

@@ -6,6 +6,8 @@ services:
     startCommand: npm start
     plan: free
     envVars:
+      - key: NODE_VERSION
+        value: 22.22.0
       - key: PORT
         value: 10000
       - key: DB_DIR

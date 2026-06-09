@@ -40,6 +40,21 @@
   header h1 span { color: var(--accent); }
   header p { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
 
+  .header-install {
+    display: inline-block;
+    margin-top: 14px;
+    background: linear-gradient(135deg, #7c5cfc, #5c3dd8);
+    color: #fff;
+    text-decoration: none;
+    padding: 10px 22px;
+    border-radius: 10px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    transition: opacity 0.2s;
+  }
+
+  .header-install:hover { opacity: 0.85; }
+
   main { max-width: 600px; margin: 0 auto; padding: 20px 16px 0; }
 
   .section-title {
@@ -388,6 +403,7 @@
 <header>
   <h1>Stremio <span>Profiles</span></h1>
   <p>Create and manage your viewing profiles</p>
+  <a class="header-install" href="/addon/configure">▶ Install in Stremio</a>
 </header>
 
 <main>
@@ -448,27 +464,6 @@
 
     <button class="btn btn-primary" onclick="saveProfile()">Save Profile</button>
     <button class="btn btn-danger" id="deleteBtn" style="display:none" onclick="confirmDelete()">Delete Profile</button>
-  </div>
-</div>
-
-<!-- Install Modal -->
-<div class="modal-overlay" id="installModal">
-  <div class="modal">
-    <div class="modal-title">
-      <span>Install in Stremio</span>
-      <button class="modal-close" onclick="closeModal('installModal')">✕</button>
-    </div>
-    <div style="text-align:center;padding:10px 0 16px">
-      <div id="installAvatar" style="font-size:3.5rem;margin-bottom:8px"></div>
-      <div id="installName" style="font-weight:700;font-size:1.1rem"></div>
-    </div>
-    <div style="font-size:0.82rem;color:var(--muted)">Addon manifest URL:</div>
-    <div class="install-url-box" id="installUrl"></div>
-    <button class="copy-btn" onclick="copyInstallUrl()">📋 Copy URL</button>
-    <a id="stremioInstallBtn" class="stremio-btn" href="#">▶ Open in Stremio</a>
-    <div style="font-size:0.75rem;color:var(--muted);margin-top:12px;text-align:center">
-      Or go to Stremio → Addons → paste the URL above
-    </div>
   </div>
 </div>
 
@@ -547,7 +542,6 @@ function renderProfiles() {
           <div class="profile-meta">${p.has_pin ? '🔒 PIN protected' : '🔓 No PIN'}</div>
         </div>
         <div class="profile-actions">
-          <button class="btn-icon" onclick="openInstall('${p.id}')">Install</button>
           <button class="btn-icon" onclick="openEdit('${p.id}')">✏️</button>
         </div>
       </div>
@@ -625,30 +619,6 @@ function _openEdit(p) {
   }
 
   openModal('editModal');
-}
-
-async function openInstall(id) {
-  const p = profiles.find(x => x.id === id);
-  if (!p) return;
-
-  const res = await fetch(`/api/profiles/${id}/install-url`);
-  const { url } = await res.json();
-
-  const avatarHtml = p.avatar_type === 'image'
-    ? `<img src="${p.avatar}" style="width:56px;height:56px;border-radius:50%;object-fit:cover">`
-    : p.avatar;
-
-  document.getElementById('installAvatar').innerHTML = avatarHtml;
-  document.getElementById('installName').textContent = p.name;
-  document.getElementById('installUrl').textContent = url;
-  document.getElementById('stremioInstallBtn').href = `stremio://${url.replace(/^https?:\/\//, '')}`;
-
-  openModal('installModal');
-}
-
-function copyInstallUrl() {
-  const url = document.getElementById('installUrl').textContent;
-  navigator.clipboard.writeText(url).then(() => showToast('URL copied!'));
 }
 
 // ── PIN ───────────────────────────────────────────────────────────────────────
