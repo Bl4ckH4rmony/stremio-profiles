@@ -7,9 +7,12 @@ const multer = require('multer');
 
 const db = require('./db');
 const addonRouter = require('./addon');
+const { getBaseUrl } = require('./url');
 
 const app = express();
 const PORT = process.env.PORT || 7000;
+
+app.set('trust proxy', 1);
 
 // ── Uploads ──────────────────────────────────────────────────────────────────
 const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(__dirname, '..', 'data', 'uploads');
@@ -62,7 +65,7 @@ app.post('/api/profiles', (req, res) => {
 // Upload avatar image
 app.post('/api/profiles/upload-avatar', upload.single('avatar'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
-  const host = `${req.protocol}://${req.get('host')}`;
+  const host = getBaseUrl(req);
   res.json({ url: `${host}/uploads/${req.file.filename}` });
 });
 
@@ -164,7 +167,7 @@ app.get('/api/profiles/:id/poster', (req, res) => {
 
 // ── Addon install URL helper ──────────────────────────────────────────────────
 app.get('/api/install-url', (req, res) => {
-  const host = `${req.protocol}://${req.get('host')}`;
+  const host = getBaseUrl(req);
   res.json({ url: `${host}/addon/configure` });
 });
 

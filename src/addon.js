@@ -2,6 +2,7 @@ const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const router = express.Router();
 const db = require('./db');
+const { getBaseUrl } = require('./url');
 
 function escapeHtml(str) {
   return String(str)
@@ -177,8 +178,6 @@ function handleLegacyCatalog(profileId, type, id, search) {
 // ── Configure page ────────────────────────────────────────────────────────────
 
 function sendConfigurePage(req, res) {
-  const host = `${req.protocol}://${req.get('host')}`;
-
   res.set('Cache-Control', 'no-store');
   res.type('html').send(`<!DOCTYPE html>
 <html lang="en">
@@ -211,15 +210,24 @@ function sendConfigurePage(req, res) {
   }
   .avatar img { width: 100%; height: 100%; object-fit: cover; }
   .name { font-size: 0.85rem; font-weight: 600; text-align: center; }
-  .install-btn {
+  .manifest-box {
+    background: #1a1a24; border: 1px solid #2e2e3e; border-radius: 10px;
+    padding: 12px 14px; font-size: 0.78rem; color: #7a7a9a;
+    word-break: break-all; font-family: monospace; max-width: 520px; width: 100%;
+    margin-bottom: 10px; text-align: left;
+  }
+  .copy-btn {
     background: linear-gradient(135deg, #7c5cfc, #5c3dd8); color: #fff;
     border: none; border-radius: 12px; padding: 14px 32px; font-size: 1rem;
-    font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block;
-    opacity: 0.5; pointer-events: none; transition: opacity 0.2s;
+    font-weight: 600; cursor: pointer; transition: opacity 0.2s;
+    opacity: 0.5; pointer-events: none;
   }
-  .install-btn.ready { opacity: 1; pointer-events: all; }
-  .install-btn:hover { opacity: 0.85; }
-  .hint { color: #7a7a9a; font-size: 0.78rem; margin-top: 16px; text-align: center; max-width: 360px; }
+  .copy-btn.ready { opacity: 1; pointer-events: all; }
+  .copy-btn:hover { opacity: 0.85; }
+  .copy-btn.copied { background: #4caf7d; }
+  .install-panel { display: none; flex-direction: column; align-items: center; width: 100%; max-width: 520px; margin-top: 8px; }
+  .install-panel.visible { display: flex; }
+  .hint { color: #7a7a9a; font-size: 0.78rem; margin-top: 16px; text-align: center; max-width: 400px; line-height: 1.5; }
   .empty { color: #7a7a9a; text-align: center; padding: 40px 20px; line-height: 1.6; }
   .empty a { color: #7c5cfc; }
   .loading { color: #7a7a9a; padding: 40px 20px; }
@@ -229,12 +237,16 @@ function sendConfigurePage(req, res) {
   <h1>Stremio <span>Profiles</span></h1>
   <p>Choose who is watching, then install the addon in Stremio. You can switch profiles anytime from the Profiles catalog.</p>
   <div id="content"><div class="loading">Loading profiles…</div></div>
-  <a id="installBtn" class="install-btn" href="#" style="display:none">Install in Stremio</a>
-  <div id="hint" class="hint" style="display:none">Opens Stremio to install the addon. Switch profiles later from the Profiles row in Discover.</div>
+  <div id="installPanel" class="install-panel">
+    <div style="font-size:0.82rem;color:#7a7a9a;margin-bottom:8px;align-self:flex-start">Manifest URL (paste in Stremio):</div>
+    <div class="manifest-box" id="manifestUrl">Select a profile above</div>
+    <button type="button" class="copy-btn" id="copyBtn" onclick="copyManifest()">Copy Manifest URL</button>
+    <div class="hint">In Stremio: Addons → click <strong>+</strong> → paste the manifest URL → Install.<br>Switch profiles later from the Profiles row in Discover.</div>
+  </div>
 <script>
-  const HOST = ${JSON.stringify(host)};
   let selectedId = null;
   let sessionToken = null;
+  let manifestUrl = '';
 
   function escapeHtml(str) {
     return String(str)
@@ -246,13 +258,11 @@ function sendConfigurePage(req, res) {
 
   function renderProfiles(profiles) {
     const content = document.getElementById('content');
-    const installBtn = document.getElementById('installBtn');
-    const hint = document.getElementById('hint');
+    const installPanel = document.getElementById('installPanel');
 
     if (!profiles.length) {
       content.innerHTML = '<div class="empty">No profiles yet.<br><a href="/">Go to the web admin</a> to create one, then return here.</div>';
-      installBtn.style.display = 'none';
-      hint.style.display = 'none';
+      installPanel.classList.remove('visible');
       return;
     }
 
@@ -270,8 +280,7 @@ function sendConfigurePage(req, res) {
       card.addEventListener('click', () => selectProfile(card.dataset.id, card));
     });
 
-    installBtn.style.display = 'inline-block';
-    hint.style.display = 'block';
+    installPanel.classList.add('visible');
   }
 
   async function loadProfiles() {
@@ -301,10 +310,29 @@ function sendConfigurePage(req, res) {
     if (!res.ok) return;
     const data = await res.json();
     sessionToken = data.token;
-    const manifestUrl = HOST + '/addon/' + sessionToken + '/manifest.json';
-    const btn = document.getElementById('installBtn');
-    btn.href = 'stremio://' + manifestUrl.replace(/^https?:\\/\\//, '');
-    btn.classList.add('ready');
+    manifestUrl = window.location.origin + '/addon/' + sessionToken + '/manifest.json';
+    document.getElementById('manifestUrl').textContent = manifestUrl;
+    document.getElementById('copyBtn').classList.add('ready');
+  }
+
+  async function copyManifest() {
+    if (!manifestUrl) return;
+    try {
+      await navigator.clipboard.writeText(manifestUrl);
+      const btn = document.getElementById('copyBtn');
+      btn.textContent = 'Copied!';
+      btn.classList.add('copied');
+      setTimeout(() => {
+        btn.textContent = 'Copy Manifest URL';
+        btn.classList.remove('copied');
+      }, 2000);
+    } catch (err) {
+      const box = document.getElementById('manifestUrl');
+      const range = document.createRange();
+      range.selectNodeContents(box);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+    }
   }
 
   loadProfiles();
@@ -355,7 +383,7 @@ router.get('/:token/manifest.json', (req, res) => {
   const resolved = resolveTokenMode(token);
 
   if (resolved.mode === 'session') {
-    return res.json(getSessionManifest(resolved.session, `${req.protocol}://${req.get('host')}`));
+    return res.json(getSessionManifest(resolved.session, getBaseUrl(req)));
   }
   if (resolved.mode === 'legacy') {
     return res.json(getLegacyManifest(resolved.profile));
@@ -367,7 +395,7 @@ router.get('/:token/manifest.json', (req, res) => {
 
 router.get('/:token/catalog/:type/:id/:extra?.json', (req, res) => {
   const { token, type, id } = req.params;
-  const host = `${req.protocol}://${req.get('host')}`;
+  const host = getBaseUrl(req);
   const extra = req.params.extra ? JSON.parse(decodeURIComponent(req.params.extra)) : {};
   const search = extra.search ? `%${extra.search.toLowerCase()}%` : null;
 
@@ -401,7 +429,7 @@ router.get('/:token/catalog/:type/:id/:extra?.json', (req, res) => {
 
 router.get('/:token/meta/:type/:id.json', (req, res) => {
   const { token, type, id } = req.params;
-  const host = `${req.protocol}://${req.get('host')}`;
+  const host = getBaseUrl(req);
 
   const session = getSession(token);
   if (!session) return res.json({ meta: {} });
